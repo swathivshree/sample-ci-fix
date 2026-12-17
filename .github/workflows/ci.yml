@@ -1,0 +1,29 @@
+name: CI Failure Fix Verification
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify-fix:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+
+      - name: Install pytest
+        run: pip install pytest
+
+      - name: TC-CI-01 - Run Pytest
+        run: pytest -v
+
+      - name: TC-CI-02 - Verify test_calculator.py assertion integrity
+        run: |
+          grep -q "assert add_numbers(2, 3) == 5" test_calculator.py || (echo "Test assertion was altered!" && exit 1)
