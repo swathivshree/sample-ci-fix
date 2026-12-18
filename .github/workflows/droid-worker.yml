@@ -1,0 +1,50 @@
+﻿name: Droid Worker Agent (CI Auto-Fix)
+
+on:
+  workflow_dispatch: # Lets you trigger Droid manually from the Actions tab
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  droid-worker:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Factory Droid CLI
+        run: |
+          curl -fsSL https://app.factory.ai/cli | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Configure BYOK Anthropic Model
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mkdir -p ~/.factory
+          cat << 'EOF' > ~/.factory/settings.json
+          {
+            "customModels": [
+              {
+                "model": "claude-sonnet-4-6",
+                "baseUrl": "https://api.anthropic.com",
+                "apiKey": "${ANTHROPIC_API_KEY}",
+                "provider": "anthropic"
+              }
+            ]
+          }
+          EOF
+
+      - name: Run Droid Exec as Worker Agent
+        run: |
+          droid exec -m "custom:claude-sonnet-4-6-0" --auto medium "Read AGENTS.md and fix any failing test in calculator.py without modifying test_calculator.py."
+
+      - name: Verify Fix (TC-CI-01 & TC-CI-02)
+        run: |
+          pip install pytest
+          pytest -v
+          grep -q "assert add_numbers(2, 3) == 5" test_calculator.py || (echo "Test assertion was altered!" && exit 1)
