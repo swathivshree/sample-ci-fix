@@ -40,6 +40,8 @@ jobs:
           EOF
 
       - name: Run Droid Exec as Worker Agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: |
           droid exec -m "custom:claude-sonnet-4-6-0" --auto medium "Read AGENTS.md and fix any failing test in calculator.py without modifying test_calculator.py."
 
