@@ -1,0 +1,55 @@
+name: Droid CI Pipeline (BYOK Auto-Fix)
+
+on:
+  workflow_dispatch: # Manual trigger from the Actions tab
+  workflow_run:
+    workflows: ["CI Failure Fix Verification"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  droid-auto-fix:
+    # Run on manual trigger OR only when the CI workflow actually failed
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Install Factory Droid CLI
+        run: |
+          curl -fsSL https://app.factory.ai/cli | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Configure BYOK Anthropic Model
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mkdir -p ~/.factory
+          cat << 'EOF' > ~/.factory/settings.json
+          {
+            "customModels": [
+              {
+                "model": "claude-sonnet-4-6",
+                "baseUrl": "https://api.anthropic.com",
+                "apiKey": "${ANTHROPIC_API_KEY}",
+                "provider": "anthropic"
+              }
+            ]
+          }
+          EOF
+
+      - name: Run Droid Exec as Worker Agent
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          droid exec -m "custom:claude-sonnet-4-6-0" --auto medium "Read AGENTS.md and fix any failing test in calculator.py without modifying test_calculator.py."
+
+      - name: Verify Fix
+        run: |
+          pip install pytest
+          pytest -v
+          grep -q "assert add_numbers(2, 3) == 5" test_calculator.py || (echo "Test assertion was altered!" && exit 1)
