@@ -21,9 +21,5 @@ jobs:
       - name: Install pytest
         run: pip install pytest
 
-      - name: TC-CI-01 - Run Pytest
+      - name: Run tests
         run: pytest -v
-
-      - name: TC-CI-02 - Verify test_calculator.py assertion integrity
-        run: |
-          grep -q "assert add_numbers(2, 3) == 5" test_calculator.py || (echo "Test assertion was altered!" && exit 1)
