@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: droid-pr-${{ github.event.issue.number || github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   droid:
