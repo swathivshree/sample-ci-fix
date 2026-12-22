@@ -10,7 +10,6 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
-  id-token: write
 
 concurrency:
   group: droid-pr-${{ github.event.issue.number || github.event.pull_request.number }}
@@ -28,9 +27,38 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          persist-credentials: false
+          ref: refs/pull/${{ github.event.issue.number || github.event.pull_request.number }}/head
 
-      - name: Run Droid Action
-        uses: Factory-AI/droid-action@main
+      - name: Install Factory Droid CLI
+        run: |
+          curl -fsSL https://app.factory.ai/cli | sh
+          echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+      - name: Configure BYOK Anthropic Model
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          mkdir -p ~/.factory
+          cat << 'EOF' > ~/.factory/settings.json
+          {
+            "customModels": [
+              {
+                "model": "claude-sonnet-4-6",
+                "baseUrl": "https://api.anthropic.com",
+                "apiKey": "${ANTHROPIC_API_KEY}",
+                "provider": "anthropic"
+              }
+            ]
+          }
+          EOF
+
+      - name: Run Droid Exec on PR comment
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          echo "Running Droid for PR #$PR_NUMBER..."
+          RESPONSE=$(droid exec -m "custom:claude-sonnet-4-6-0" --auto medium "A user commented on PR #$PR_NUMBER: '$COMMENT_BODY'. Inspect the repository (especially calculator.py and test_calculator.py) and respond clearly to their request. If they ask to fix a bug, explain the fix concisely.")
+          gh pr comment "$PR_NUMBER" --body "$RESPONSE"
