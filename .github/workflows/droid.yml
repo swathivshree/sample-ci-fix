@@ -7,7 +7,7 @@ on:
     types: [created]
 
 permissions:
-  contents: write
+  contents: read
   pull-requests: write
   issues: write
 
@@ -60,5 +60,5 @@ jobs:
           COMMENT_BODY: ${{ github.event.comment.body }}
         run: |
           echo "Running Droid for PR #$PR_NUMBER..."
-          RESPONSE=$(droid exec -m "custom:claude-sonnet-4-6-0" --auto medium "A user commented on PR #$PR_NUMBER: '$COMMENT_BODY'. Inspect the repository (especially calculator.py and test_calculator.py) and respond clearly to their request. If they ask to fix a bug, explain the fix concisely.")
+          RESPONSE=$(droid exec -m "custom:claude-sonnet-4-6-0" "You are a code reviewer. A user commented on PR #$PR_NUMBER: '$COMMENT_BODY'. Inspect the repository and provide a concise code review pointing out any bugs or issues. Do NOT modify any files, do NOT run tests, and do NOT write out the full fixed implementation unless explicitly asked to fix it.")
           gh pr comment "$PR_NUMBER" --body "$RESPONSE"
